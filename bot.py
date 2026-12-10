@@ -1,41 +1,28 @@
 import os
-import random
 import requests
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
-TOKEN = os.environ["BALE_BOT_TOKEN"]
-CHAT_ID = os.environ["BALE_CHAT_ID"]
-START_DATE = datetime.strptime(
-    os.environ["START_DATE"], "%Y-%m-%d"
-).date()
+token = os.environ["BALE_BOT_TOKEN"]
+url = f"https://tapi.bale.ai/bot{token}/getUpdates"
 
-URL = f"https://tapi.bale.ai/bot{TOKEN}/sendMessage"
+response = requests.get(url, timeout=30)
+response.raise_for_status()
+data = response.json()
 
-MESSAGES = [
-    "هر قدم کوچک، ما را به موفقیت نزدیک‌تر می‌کند. 🌱",
-    "موفقیت نتیجه استمرار، تخصص و تعهد است. 💪",
-    "امروز فرصتی تازه برای بهتر شدن است. ☀️",
-    "با تلاش و همدلی، آینده را می‌سازیم. 🌟",
-    "مسیرهای بزرگ با قدم‌های کوچک آغاز می‌شوند. 🚀"
-]
-
-today = datetime.now(ZoneInfo("Asia/Tehran")).date()
-days = (today - START_DATE).days + 1
-
-if days < 1:
-    print("Countdown has not started yet.")
+if not data.get("ok"):
+    print("دریافت اطلاعات ناموفق بود.")
 else:
-    message = (
-        f"🌟 سرماتو\n"
-        f"روز {days} از آغاز مسیر ما\n\n"
-        f"{random.choice(MESSAGES)}"
-    )
+    found = set()
 
-    response = requests.post(
-        URL,
-        json={"chat_id": CHAT_ID, "text": message},
-        timeout=30
-    )
-    response.raise_for_status()
-    print("Message sent successfully.")
+    for update in data.get("result", []):
+        message = update.get("message") or update.get("channel_post")
+        if message:
+            chat = message.get("chat", {})
+            chat_id = chat.get("id")
+            if chat_id and chat_id not in found:
+                found.add(chat_id)
+                print("شناسه گروه:", chat_id)
+                print("نوع:", chat.get("type"))
+                print("نام:", chat.get("title", "بدون نام"))
+
+    if not found:
+        print("پیامی پیدا نشد. در گروه یک پیام جدید بفرست.")
